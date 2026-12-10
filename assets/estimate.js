@@ -72,7 +72,7 @@ form.addEventListener('submit',async e=>{
   const summary=['PHOTO ESTIMATOR',...t.rs.map(r=>`- ${r.name}: ${r.dims}; removal: ${r.rem==='none'?'none':REMOVAL[r.rem].label+' '+rate(REMOVAL[r.rem].rate)+'/sq ft'}; photos: ${photos.get(r.id).length}`),...t.lines.map(([l,v])=>`${l} = ${v===null?'custom quote':money(v)}`),`ESTIMATED TOTAL: ${money(t.total)} (shown to customer; leveling/molding/stairs/dumpster quoted separately)`,`Color: ${color||'not chosen'}`].join('\n');
   const fd=new FormData();
   [['name',f.name.value],['phone',f.phone.value],['zip',f.zip.value.trim()],['email',f.email.value],['website',f.website.value]].forEach(([k,v])=>fd.append(k,v));
-  fd.append('hear_about_us',f.hear_about_us?f.hear_about_us.value:'');fd.append('service','LVP Installed');fd.append('page','Photo estimator');fd.append('sqft',String(t.sq));
+  fd.append('hear_about_us',f.hear_about_us?f.hear_about_us.value:'');fd.append('referred_by',f.referred_by?f.referred_by.value:'');fd.append('service','LVP Installed');fd.append('page','Photo estimator');fd.append('sqft',String(t.sq));
   const rems=new Set(t.rs.map(r=>r.rem));fd.append('current_floor',rems.has('carpet')?'Carpet':rems.has('tile')?'Tile':rems.has('floating')?'Wood / laminate':'Other / not sure');
   fd.append('color',color);fd.append('estimate_summary',summary);fd.append('estimated_total',String(Math.round(t.total)));fd.append('elapsed_ms',String(Date.now()-loadedAt));
   try{const a=window.jaxAttribution||{};['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid','gbraid','wbraid','fbclid','landing_page','first_referrer','first_seen'].forEach(k=>{const v=a[k]||new URLSearchParams(location.search).get(k)||sessionStorage.getItem('jax_'+k);if(v)fd.append(k,v);});}catch{}

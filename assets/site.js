@@ -236,3 +236,35 @@ async function loadGoogleReviews(){
 }
 
 loadGoogleReviews();
+
+/* Optional "Who referred you?" field (10 Dec 2026). Hidden until the visitor picks
+   "Friend or family referral" or arrives via ?ref=NAME (remembered for the visit).
+   Always optional server-side. */
+(function(){
+  var KEY='jax_ref';
+  function norm(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').slice(0,80);}
+  var fromUrl='';
+  try{
+    fromUrl=norm(new URLSearchParams(location.search).get('ref')||'').trim();
+    if(fromUrl){sessionStorage.setItem(KEY,fromUrl);}else{fromUrl=norm(sessionStorage.getItem(KEY)||'').trim();}
+  }catch(e){}
+  function sync(form){
+    var input=form.querySelector('input[name="referred_by"]');
+    if(!input)return;
+    var label=input.closest('label')||input.parentElement;
+    var sel=form.querySelector('select[name="hear_about_us"]');
+    if(fromUrl&&!input.value)input.value=fromUrl;
+    var show=(sel&&sel.value==='Friend or family referral')||!!fromUrl||!!input.value.trim();
+    if(show){label.hidden=false;label.classList.remove('referred-hidden');}
+    else{label.hidden=true;}
+  }
+  function init(){
+    document.querySelectorAll('input[name="referred_by"]').forEach(function(input){
+      var form=input.form;if(!form)return;
+      sync(form);
+      form.addEventListener('change',function(){sync(form);});
+      input.addEventListener('input',function(){sync(form);});
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();

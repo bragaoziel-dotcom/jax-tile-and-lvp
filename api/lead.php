@@ -29,6 +29,8 @@ $floor = clean('current_floor', 40);
 $allowedHear = ['Google Search', 'Google Maps', 'Facebook', 'Instagram', 'Nextdoor', 'Yelp', 'Angi/HomeAdvisor', 'Friend or family referral', 'Saw our truck or yard sign', 'Other'];
 $hear = clean('hear_about_us', 60);
 if (!in_array($hear, $allowedHear, true)) $hear = '';
+// Optional free-text "Who referred you?" (name). Never required; unknown/empty is fine.
+$referredBy = preg_replace('/\s+/u', ' ', clean('referred_by', 80)) ?? '';
 $quote = clean('quote_summary', 700);
 $estSummary = mb_substr(trim(strip_tags((string)($_POST['estimate_summary'] ?? ''))), 0, 3000);
 $allowedColors = ['Aspen (Promo)', 'Pecan (Promo)', 'Sandalwood (Promo)', 'Honey Oak', 'Driftwood Gray', 'Silver Ash', 'Weathered Charcoal', 'Golden Chestnut', 'Smoke Taupe', 'Natural Maple', 'Sandy Birch'];
@@ -92,7 +94,7 @@ $subject = ($inArea ? '' : '[CHECK AREA] ') . ($isTile ? 'New tile installation 
 $estimate = $isTile
     ? 'Tile installation: custom quote after free measure (no published package price)'
     : ($sqft > 0 ? '$' . number_format($sqft * 4.99, 0) . ' base at $4.99/sq ft (material + labor, any size), before add-ons' : 'n/a — $4.99/sq ft material + labor, any size');
-$body = "Lead source: $leadSource\nName: $name\nPhone: $phonePretty\nEmail: $email\nZIP: $zip\nApprox. sq ft: $sizeTxt\nCurrent floor: " . ($floor ?: 'not given') . "\nHow they heard about us: " . ($hear ?: 'not given') . "\nBase estimate: $estimate\nService: $service\nPage: $page"
+$body = "Lead source: $leadSource\nName: $name\nPhone: $phonePretty\nEmail: $email\nZIP: $zip\nApprox. sq ft: $sizeTxt\nCurrent floor: " . ($floor ?: 'not given') . "\nHow they heard about us: " . ($hear ?: 'not given') . ($referredBy !== '' ? "\nReferred by: " . $referredBy : '') . "\nBase estimate: $estimate\nService: $service\nPage: $page"
   . ($color !== '' ? "\nLVP color: $color" : '')
   . ($quote !== '' ? "\n$quote" : '')
   . ($estSummary !== '' ? "\n\n$estSummary" : '')
@@ -177,6 +179,7 @@ sendToZoho([
     'service' => $service,
     'floor' => $floor,
     'hear' => $hear,
+    'referred_by' => $referredBy,
     'details' => $details,
     'page' => $page,
     'quote' => trim($quote . ($color !== '' ? ' | Color: ' . $color : '') . ($estSummary !== '' ? "\n" . $estSummary : '')),
@@ -648,6 +651,7 @@ function sendToZoho(array $lead): void
         $lead['sqft'] !== '' ? 'Approx. sq ft: ' . $lead['sqft'] : null,
         $lead['floor'] !== '' ? 'Current floor: ' . $lead['floor'] : null,
         !empty($lead['hear']) ? 'How they heard about us: ' . $lead['hear'] : null,
+        !empty($lead['referred_by']) ? 'Referred by: ' . $lead['referred_by'] : null,
         $lead['estimate'] !== '' && $lead['estimate'] !== 'n/a' ? 'Estimate shown: ' . $lead['estimate'] : null,
         $lead['page'] !== '' ? 'Source Page: ' . $lead['page'] : null,
         $lead['quote'] !== '' ? $lead['quote'] : null,
