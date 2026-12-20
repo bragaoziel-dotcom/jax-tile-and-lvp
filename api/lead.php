@@ -88,13 +88,17 @@ if (!$inArea) $flags[] = 'OUTSIDE SERVICE AREA (ZIP not 320xx/322xx)';
 if ($elapsed === null) $flags[] = 'no JS timing (possible bot)';
 $sizeTxt = $sqft > 0 ? $sqft . ' sq ft' : 'sq ft not given';
 $isTile = $service === 'Tile Installation';
-$qualified = $inArea && !$isTile && $sqft >= QUALIFIED_MIN_SQFT && !in_array($zip, QUALIFIED_EXCLUDED_ZIPS, true);
+$isLaborOnly = !$isTile && $page === 'LVP Installation Only' && clean('lvp_request', 20) === 'labor_only';
+$requestType = $isTile ? 'Tile installation' : ($isLaborOnly ? 'LVP labor only (customer-supplied flooring)' : 'LVP material + installation');
+$qualified = $inArea && !$isTile && !$isLaborOnly && $sqft >= QUALIFIED_MIN_SQFT && !in_array($zip, QUALIFIED_EXCLUDED_ZIPS, true);
 $leadId = 'JTL-' . date('Ymd') . '-' . substr($fingerprint, 0, 8);
-$subject = ($inArea ? '' : '[CHECK AREA] ') . ($isTile ? 'New tile installation lead: ' : 'New LVP $4.99 lead: ') . $zip . ' · ' . $sizeTxt;
+$subject = ($inArea ? '' : '[CHECK AREA] ') . ($isTile ? 'New tile installation lead: ' : ($isLaborOnly ? 'New LVP labor-only lead: ' : 'New LVP $4.99 lead: ')) . $zip . ' · ' . $sizeTxt;
 $estimate = $isTile
     ? 'Tile installation: custom quote after free measure (no published package price)'
-    : ($sqft > 0 ? '$' . number_format($sqft * 4.99, 0) . ' base at $4.99/sq ft (material + labor, any size), before add-ons' : 'n/a — $4.99/sq ft material + labor, any size');
-$body = "Lead source: $leadSource\nName: $name\nPhone: $phonePretty\nEmail: $email\nZIP: $zip\nApprox. sq ft: $sizeTxt\nCurrent floor: " . ($floor ?: 'not given') . "\nHow they heard about us: " . ($hear ?: 'not given') . ($referredBy !== '' ? "\nReferred by: " . $referredBy : '') . "\nBase estimate: $estimate\nService: $service\nPage: $page"
+    : ($isLaborOnly
+        ? 'Labor starts at $2.00/sq ft; written quote after free measure (customer supplies flooring)'
+        : ($sqft > 0 ? '$' . number_format($sqft * 4.99, 0) . ' base at $4.99/sq ft (material + labor, any size), before add-ons' : 'n/a — $4.99/sq ft material + labor, any size'));
+$body = "Lead source: $leadSource\nName: $name\nPhone: $phonePretty\nEmail: $email\nZIP: $zip\nApprox. sq ft: $sizeTxt\nCurrent floor: " . ($floor ?: 'not given') . "\nHow they heard about us: " . ($hear ?: 'not given') . ($referredBy !== '' ? "\nReferred by: " . $referredBy : '') . "\nBase estimate: $estimate\nService: $service\nRequest type: $requestType\nPage: $page"
   . ($color !== '' ? "\nLVP color: $color" : '')
   . ($quote !== '' ? "\n$quote" : '')
   . ($estSummary !== '' ? "\n\n$estSummary" : '')
@@ -102,7 +106,7 @@ $body = "Lead source: $leadSource\nName: $name\nPhone: $phonePretty\nEmail: $ema
   . "\nSource: jaxtileandlvp.com"
   . "\nLead ID: $leadId"
   . "\nPre-qualified (online rule: LVP in area, sq ft given, any size at \$4.99/sq ft, not tile): " . ($qualified ? 'YES' : 'NO')
-  . "\nMaterial+install confirmed: PENDING (confirm with client)"
+  . (!$isLaborOnly ? "\nMaterial+install confirmed: PENDING (confirm with client)" : '')
   . ($flags ? "\n\nFlags: " . implode('; ', $flags) : '')
   . ($tracking ? "\n\nAttribution:\n" . implode("\n", $tracking) : '');
 $headers = "From: Jax Tile & LVP <wordpress@jaxtileandlvp.com>\r\n" . ($email !== '' ? 'Reply-To: ' . $email . "\r\n" : '') . "Content-Type: text/plain; charset=UTF-8\r\n";
@@ -177,6 +181,8 @@ sendToZoho([
     'zip' => $zip,
     'sqft' => $sqft > 0 ? (string)$sqft : '',
     'service' => $service,
+    'request_type' => $requestType,
+    'labor_only' => $isLaborOnly,
     'floor' => $floor,
     'hear' => $hear,
     'referred_by' => $referredBy,
@@ -646,6 +652,7 @@ function sendToZoho(array $lead): void
 
     $description = implode("\n", array_filter([
         'Service Requested: ' . $lead['service'],
+        'Request type: ' . $lead['request_type'],
         $lead['details'] !== '' ? 'Message: ' . $lead['details'] : null,
         $lead['zip'] !== '' ? 'ZIP: ' . $lead['zip'] : null,
         $lead['sqft'] !== '' ? 'Approx. sq ft: ' . $lead['sqft'] : null,
@@ -658,7 +665,7 @@ function sendToZoho(array $lead): void
         'Lead Source: jaxtileandlvp.com',
         !empty($lead['tracking']) ? 'Attribution: ' . implode('; ', $lead['tracking']) : null,
         !empty($lead['flags']) ? 'Flags: ' . implode('; ', $lead['flags']) : null,
-        !empty($lead['lead_id']) ? 'Lead ID: ' . $lead['lead_id'] . ' | Pre-qualified (online rule: LVP in area, sq ft given, any size at $4.99/sq ft, not tile): ' . (!empty($lead['qualified']) ? 'YES' : 'NO') . ' | Material+install confirmed: PENDING (confirm with client)' : null,
+        !empty($lead['lead_id']) ? 'Lead ID: ' . $lead['lead_id'] . ' | Pre-qualified (online rule: LVP in area, sq ft given, any size at $4.99/sq ft, not tile): ' . (!empty($lead['qualified']) ? 'YES' : 'NO') . (empty($lead['labor_only']) ? ' | Material+install confirmed: PENDING (confirm with client)' : '') : null,
         'Captured at: ' . gmdate('c'),
     ]));
 
