@@ -174,7 +174,7 @@ touch($cache);
 
 // 7) Zoho CRM: create the lead so it shows up in the CRM + safety-net monitor.
 // Best-effort: never blocks the user response. Credentials live OUTSIDE public_html.
-sendToZoho([
+$zohoOutcome = sendToZoho([
     'name' => $name,
     'email' => $email,
     'phone' => $phonePretty,
@@ -195,6 +195,8 @@ sendToZoho([
     'lead_id' => $leadId,
     'qualified' => $qualified,
 ]);
+// Record only a controlled result, not names, phone numbers, tokens, or provider bodies.
+error_log('[jax-lead] ZOHO_SYNC ' . $zohoOutcome);
 
 // Only real, in-area leads with JS timing count as a Google Ads / GA4 / Meta conversion.
 $countable = $inArea && $elapsed !== null;
@@ -622,14 +624,15 @@ function zohoConfig(): ?array
     return null;
 }
 
-function sendToZoho(array $lead): void
+function sendToZoho(array $lead): string
 {
     $cfg = zohoConfig();
-    if (!is_array($cfg) || empty($cfg['client_id']) || empty($cfg['client_secret']) || empty($cfg['refresh_token'])) return;
+    if (!is_array($cfg) || empty($cfg['client_id']) || empty($cfg['client_secret']) || empty($cfg['refresh_token'])) return 'not_configured';
 
     $deadline = microtime(true) + 8;
 
     // Refresh the access token.
+    $tokenStatus = null;
     $tokenRes = zohoCurl('https://accounts.zoho.com/oauth/v2/token', [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => http_build_query([
@@ -638,12 +641,12 @@ function sendToZoho(array $lead): void
             'client_secret' => $cfg['client_secret'],
             'grant_type' => 'refresh_token',
         ]),
-    ], $deadline);
-    if ($tokenRes === null) return;
+    ], $deadline, $tokenStatus);
+    if ($tokenRes === null) return 'oauth_unconfirmed_http_' . ($tokenStatus ?? 0);
     $tokenData = json_decode($tokenRes, true);
     $accessToken = $tokenData['access_token'] ?? '';
     $apiDomain = rtrim($tokenData['api_domain'] ?? 'https://www.zohoapis.com', '/');
-    if ($accessToken === '') return;
+    if ($accessToken === '') return 'oauth_unconfirmed_token';
 
     // Split "First Last" for Zoho's required Last_Name.
     $parts = preg_split('/\s+/', trim($lead['name']), 2);
@@ -680,19 +683,26 @@ function sendToZoho(array $lead): void
         'Description' => $description,
     ]]]);
 
-    zohoCurl($apiDomain . '/crm/v2/Leads', [
+    $leadStatus = null;
+    $leadRes = zohoCurl($apiDomain . '/crm/v2/Leads', [
         CURLOPT_POST => true,
         CURLOPT_HTTPHEADER => [
             'Authorization: Zoho-oauthtoken ' . $accessToken,
             'Content-Type: application/json',
         ],
         CURLOPT_POSTFIELDS => $payload,
-    ], $deadline);
-    // Response intentionally ignored: duplicate/outage must not break the form.
+    ], $deadline, $leadStatus);
+    if ($leadRes === null) return 'write_unconfirmed_http_' . ($leadStatus ?? 0);
+
+    $row = json_decode($leadRes, true)['data'][0] ?? null;
+    if (!is_array($row)) return 'write_unconfirmed_body';
+    if (($row['code'] ?? '') === 'DUPLICATE_DATA') return 'duplicate';
+    if (($row['status'] ?? '') === 'success' && ($row['code'] ?? '') === 'SUCCESS' && !empty($row['details']['id'])) return 'created';
+    return 'write_unconfirmed_record';
 }
 
 /** Minimal curl wrapper with a shared deadline. Returns body string or null. */
-function zohoCurl(string $url, array $opts, float $deadline): ?string
+function zohoCurl(string $url, array $opts, float $deadline, ?int &$httpStatus = null): ?string
 {
     $remaining = $deadline - microtime(true);
     if ($remaining <= 0.5) return null;
@@ -704,9 +714,9 @@ function zohoCurl(string $url, array $opts, float $deadline): ?string
         CURLOPT_SSL_VERIFYPEER => true,
     ]);
     $body = curl_exec($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $httpStatus = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    if ($body === false || $httpCode < 200 || $httpCode >= 300) return null;
+    if ($body === false || $httpStatus < 200 || $httpStatus >= 300) return null;
     return (string)$body;
 }
 
