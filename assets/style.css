@@ -117,3 +117,8 @@ label.check{display:flex;gap:10px;align-items:flex-start;font-weight:700}label.c
 .review-summary{margin:.75rem 0 0;font-weight:700}.review-stars{color:#c7a13a;letter-spacing:.08em;font-size:.95rem}.review-card .review-stars{display:block;margin-bottom:.6rem}.google-attr{margin:.75rem 0 0;font-size:.8rem;color:var(--muted, #5c6b7a)}
 .footer-areas{margin-top:10px}.footer-areas a{font-weight:600;font-size:.78rem;opacity:.85}@media(max-width:620px){.footer-areas{grid-template-columns:1fr 1fr;gap:8px}}
 .bbb-seal{display:inline-flex;margin-top:18px;line-height:0}.bbb-seal img,footer .bbb-seal img{width:240px;height:auto;background:transparent;border-radius:0}@media(max-width:850px){.bbb-seal img,footer .bbb-seal img{width:200px}}
+
+/* Keep optional quote inputs out of the primary request path. */
+.lead-form-details>summary{min-height:44px;padding:10px 0;color:var(--navy);font-weight:700;cursor:pointer}
+.lead-form-details>summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.lead-form-details-fields{display:grid;gap:14px;padding:6px 0}
